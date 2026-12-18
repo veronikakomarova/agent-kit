@@ -93,3 +93,39 @@ description: >-
 3. Стабильность: нет `Thread.Sleep` / `time.sleep` / `waitForTimeout`, устойчивые локаторы, нет зависимости от порядка тестов, тестовые данные создаются и очищаются чисто.
 4. Конвенции: переиспользованы проектные фикстуры, Page Objects и хелперы; нет дублирования.
 5. Прогон: есть фактический вывод команды запуска тестов (прошло / упало / что не удалось запустить).
+
+## Шаблон 5: UI-разведка маршрута перед GUI-сценарием (`role: "research"`)
+
+```json
+{
+  "title": "UI recon: <сценарий>",
+  "role": "research",
+  "isolation": "shared",
+  "mode": "wait",
+  "timeoutMs": 60000,
+  "target": {
+    "providerInstanceId": "opencode_deepseek",
+    "model": "deepseek/deepseek-flash",
+    "options": { "variant": "low" }
+  },
+  "task": "Строго только чтение. Не меняй файлы и не проси/не выводи токены и пароли. Цель: собрать пошаговый маршрут в Sanatorium Desktop для сценария '<сценарий>'. Источники: 1) C:/Work/ui-runs/notes/ (прошлые поправки UIA, если есть); 2) C:/Work/Repos/sanatorium-dev/sources/Sanatorium.Client и Sanatorium.Common (*Module.cs, *ScreenView.xaml, *.style.xaml, подписи {lex:Loc ...}, x:Name, AutomationProperties.AutomationId, ViewModeController.EditCheck, диалоги); 3) Confluence CONFLUENCE_SANATORIUM_URL (docs.sanatorium-is.ru, пространство sanatoriummanual; читай в PowerShell 5.1 через Invoke-WebRequest + StreamReader UTF-8, без Invoke-RestMethod); 4) Outline (коллекция 'Руководства пользователей' e5f1d226-b5d1-4ba4-a189-e561bd3738b1 через MCP outline или REST OUTLINE_URL + OUTLINE_API_KEY). Формат ответа (до 35 строк): 1) модуль -> вкладка -> экран; 2) шаги маршрута с точными подписями {lex:Loc}, x:Name/AutomationId, правами EditCheck и диалогами; 3) ссылки на прочитанные страницы Confluence/Outline; 4) неочевидные места."
+}
+```
+
+## Шаблон 6: Точечный доресерч при стопе на шаге N (`role: "research"`)
+
+```json
+{
+  "title": "UI step debug: шаг <N>",
+  "role": "research",
+  "isolation": "shared",
+  "mode": "wait",
+  "timeoutMs": 45000,
+  "target": {
+    "providerInstanceId": "opencode_deepseek",
+    "model": "deepseek/deepseek-flash",
+    "options": { "variant": "low" }
+  },
+  "task": "Строго только чтение. Не меняй файлы и не пересматривай пройденные шаги 1..<N-1>. Цель сценария: <цель>. Пройденные шаги: <кратко 1..N-1>. Застряли на шаге <N>: <что пытались сделать>. Сейчас на экране: окно '<заголовок>', ошибка/факт '<текст>', фрагмент UIA '<фрагмент>'. Найди в C:/Work/Repos/sanatorium-dev/sources/Sanatorium.Client, Sanatorium.Common, C:/Work/ui-runs/notes/ и Confluence sanatoriummanual / Outline, почему шаг <N> не сработал и какой точный контрол, команда, право EditCheck или условие нужны. Ответ до 20 строк."
+}
+```

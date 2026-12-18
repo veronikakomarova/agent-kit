@@ -65,6 +65,7 @@
 - При ошибке инструмента (MCP, REST API, CLI, скрипт) делай максимум 3 попытки, затем останавливайся с точным текстом ошибки. Обходной путь используй только с согласия пользователя.
 - Перед созданием или редактированием задач, багов, комментариев и тест-кейсов во внешних системах спрашивай подтверждение, если пользователь не дал явную команду на запись.
 - В PowerShell всегда читай и пиши файлы с явным UTF-8, чтобы не ломалась кириллица; в аргументах команд используй прямые слеши.
+- Перед разбором поведения, тестированием или GUI-прогоном Sanatorium/Logus сначала сверь документацию: Confluence docs.sanatorium-is.ru (sanatoriummanual) и Outline (Руководства пользователей).
 
 ## Подключения Quirco
 - YouTrack MCP: https://youtrack.quirco.com/mcp, токен YOUTRACK_TOKEN (OAuth не поддерживается). REST API: https://youtrack.quirco.com/api с тем же токеном.
@@ -74,11 +75,17 @@
 - Для clone, fetch, pull, push и ls-remote вызывай обычный git: менеджер учётных данных подставит токен. Для REST API получай пароль через git -c credential.helper=manager credential fill в переменную процесса и передавай его в заголовке "PRIVATE-TOKEN". Не печатай вывод credential fill и сам токен.
 - Не открывай git.quirco.com во встроенном браузере, Chrome или Edge. Не читай репозитории, merge request и issues через DOM, скриншоты или браузерную авторизацию. Браузер допустим, только если пользователь явно попросил использовать его.
 - При 401/403 сообщи об ошибке доступа. Не переключайся на браузер как обходной путь. При запуске субагента для работы с GitLab передавай ему эти правила.
-- Confluence REST API (MCP нет): пары CONFLUENCE_QUIRCO_URL / CONFLUENCE_QUIRCO_TOKEN, CONFLUENCE_SANATORIUM_URL / CONFLUENCE_SANATORIUM_TOKEN, CONFLUENCE_URL / CONFLUENCE_PERSONAL_TOKEN. Авторизация: заголовок "Authorization: Bearer <токен>".
+- Confluence REST API (MCP нет, скилл confluence-quirco): рабочий инстанс CONFLUENCE_SANATORIUM_URL (docs.sanatorium-is.ru, sanatoriummanual). docs.quirco.com закрыт Authentik (302).
 - Rocket.Chat REST API (скилл rocketchat): ROCKETCHAT_URL (https://rocketchat.quirco.com), ROCKETCHAT_AUTH_TOKEN, ROCKETCHAT_USER_ID. Авторизация: заголовки "X-Auth-Token" и "X-User-Id". По умолчанию только чтение; отправка сообщений - только по явному запросу.
 - Бери секреты из переменных окружения, а для git.quirco.com — из Git Credential Manager. Не выводи значения токенов, JWT и заголовков авторизации. Не записывай их в конфигурацию и отчёты.
 - Если переменной нет в процессе, читай пользовательскую: [Environment]::GetEnvironmentVariable(name, 'User').
 - Проверяй подключения запросами чтения. Сведения о SSO и доступности из старой памяти перепроверяй.
+
+## Десктопные приложения Windows (windows-mcp)
+- Для запуска, проверки и тестирования десктопных приложений Windows (включая WPF: Sanatorium, Logus) используй MCP-сервер `windows-mcp` и скилл `windows-mcp`. Не заменяй его скриптами со слепыми координатами.
+- Для обычной работы с файлами, процессами и командами используй встроенные инструменты агента; `windows-mcp` применяй для GUI.
+- Сохраняй координацию управления (`--control-policy relaxed`), не перехватывай ввод при `USER_CONTROL` или `CONTROL_DENIED` и по завершении освобождай рабочий стол через `ControlStatus` (`release=true`). Возврат управления пользователю: `Ctrl+Alt+Shift+Backspace`.
+- Тестовые стенды Sanatorium: C:/Work/Sanatorium (Alpha, Beta, UAT) и локальный QuircoStands (данные тестовые). Логин admin, суточный пароль проси 1 раз на чат и не пиши в файлы/делегатам. Перед GUI-сценарием строй маршрут через opencode_deepseek (исходники + дока) с чекпоинтом в C:/Work/ui-runs/.
 
 ## Изменение правил, скиллов и оркестрации (agent-kit)
 - Единый источник глобальных правил, оверлеев и скиллов — репозиторий `C:\Work\Repos\agent-kit` (`https://github.com/veronikakomarova/agent-kit`).

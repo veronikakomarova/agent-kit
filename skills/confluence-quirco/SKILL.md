@@ -1,39 +1,39 @@
 ---
 name: confluence-quirco
-description: Confluence (docs.quirco.com, docs.sanatorium-is.ru): поиск и чтение страниц через REST API. MCP-сервера нет. Использовать, когда пользователь просит найти/прочитать страницу в Confluence.
+description: Confluence (docs.sanatorium-is.ru, пространство sanatoriummanual): поиск и чтение руководства Sanatorium Desktop через REST API. Использовать перед тестированием, анализом требований и GUI-прогоном незнакомых модулей Sanatorium, а также по прямому запросу к Confluence.
 ---
 
 # Confluence через REST API
 
-MCP-сервера для Confluence нет. Работа идёт через REST API с Bearer-токеном из переменных окружения. Значения токенов никогда не выводи.
+MCP-сервера для Confluence нет. Работа идёт через REST API. Значения токенов никогда не выводи.
 
 ## Подключения
-Пары переменных (URL + токен), используй те, что присутствуют:
-- `CONFLUENCE_QUIRCO_URL` + `CONFLUENCE_QUIRCO_TOKEN` — docs.quirco.com
-- `CONFLUENCE_SANATORIUM_URL` + `CONFLUENCE_SANATORIUM_TOKEN` — docs.sanatorium-is.ru
-- `CONFLUENCE_URL` + `CONFLUENCE_PERSONAL_TOKEN` — личный инстанс
+- **Рабочий инстанс:** `CONFLUENCE_SANATORIUM_URL` (`https://docs.sanatorium-is.ru`) + `CONFLUENCE_SANATORIUM_TOKEN` (резервная пара: `CONFLUENCE_URL` / `CONFLUENCE_PERSONAL_TOKEN`).
+- **Рабочее пространство:** `sanatoriummanual` ("Санаториум: руководство", корневая страница `33357832`, ~337 страниц). Сейчас читается анонимно; при наличии `CONFLUENCE_SANATORIUM_TOKEN` передавай заголовок `Authorization: Bearer <токен>`.
+- **Нерабочий инстанс:** `docs.quirco.com` (`CONFLUENCE_QUIRCO_URL`) закрыт SSO-прокси Authentik (`HTTP 302`) — не трать на него попытки; внутренние доки ищи в Outline (скилл `outline`).
 
-Если переменной нет в процессе, прочитай пользовательскую: `[Environment]::GetEnvironmentVariable('CONFLUENCE_QUIRCO_URL','User')`.
-
-## Авторизация
-Заголовок `Authorization: Bearer <токен>` на каждый запрос.
+Если переменной нет в процессе, прочитай пользовательскую: `[Environment]::GetEnvironmentVariable('CONFLUENCE_SANATORIUM_URL','User')`.
 
 ## Основные запросы
 | Действие | Запрос |
 |---|---|
 | Проверка доступа | `GET $URL/rest/api/user/current` |
-| Поиск страниц (CQL) | `GET $URL/rest/api/content/search?cql=text~"запрос"&limit=10` |
+| Поиск в руководстве | `GET $URL/rest/api/content/search?cql=space=sanatoriummanual+and+text~"запрос"&limit=10` |
 | Страница по ID | `GET $URL/rest/api/content/{id}?expand=body.storage,space,version` |
 | Дочерние страницы | `GET $URL/rest/api/content/{id}/child/page?limit=50` |
 | Пространства | `GET $URL/rest/api/space?limit=50` |
 
-Тело страницы приходит в формате storage (XHTML) в `body.storage.value`. Длинные страницы пересказывай кратко, не вставляй целиком.
+## Чтение в PowerShell 5.1 (UTF-8)
+Сервер `docs.sanatorium-is.ru` не шлёт `charset=utf-8` в `Content-Type`, поэтому `Invoke-RestMethod` ломает кириллицу. Читай через `Invoke-WebRequest` + `StreamReader` (или `curl.exe`) и сразу очищай XHTML-теги:
 
-В Git Bash JSON с кириллицей отправляй через файл: тело в heredoc, затем `--data-binary @file`.
-
-## Проверка подключения
-```bash
-curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $CONFLUENCE_QUIRCO_TOKEN" \
-  "$CONFLUENCE_QUIRCO_URL/rest/api/user/current"
+```powershell
+$url = [Environment]::GetEnvironmentVariable('CONFLUENCE_SANATORIUM_URL'); if (-not $url) { $url = [Environment]::GetEnvironmentVariable('CONFLUENCE_SANATORIUM_URL','User') }
+$tok = [Environment]::GetEnvironmentVariable('CONFLUENCE_SANATORIUM_TOKEN'); if (-not $tok) { $tok = [Environment]::GetEnvironmentVariable('CONFLUENCE_SANATORIUM_TOKEN','User') }
+$hdr = if ($tok) { @{ Authorization = "Bearer $tok" } } else { @{} }
+$resp = Invoke-WebRequest -UseBasicParsing -Uri "$url/rest/api/content/33357832?expand=body.storage,version" -Headers $hdr -TimeoutSec 15
+$sr = New-Object System.IO.StreamReader($resp.RawContentStream, [System.Text.Encoding]::UTF8)
+$page = $sr.ReadToEnd() | ConvertFrom-Json
+$plain = ($page.body.storage.value -replace '<[^>]+>', ' ' -replace '\s+', ' ').Trim()
 ```
-Ожидается HTTP 200. 401/403 — токен протух или нет прав; 404 — неверный URL инстанса.
+
+Тело страницы приходит в формате storage (XHTML) в `body.storage.value`. Не вставляй сырой XHTML в ответ целиком — пересказывай маршрут и правила кратко.
